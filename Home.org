@@ -1,0 +1,96 @@
+Welcome to the maple-bbs wiki!
+
+* 如何安装及使用
+** 安装需要的package
+   #+BEGIN_SRC python
+   pip install -r requirements.txt
+   #+END_SRC
+
+** 配置config
+   查看配置详细介绍
+
+** 注释下面代码
+   因为如果不注释的话 *初始化数据库* 会报错
+
+   文件位置: *maple/topic/forms.py*
+   #+BEGIN_SRC python
+    category = SelectField(
+        _('Category:'),
+        choices=[(b.id, b.board + '   --' + b.parent_board)
+                 for b in Board.query.all()],
+        coerce=int)
+   #+END_SRC
+
+** 初始化数据库
+   #+BEGIN_SRC python
+    python manage.py db init
+    python manage.py db migrate -m "first migrate"
+    python manage.py db upgrade
+   #+END_SRC
+   ok,将第三步中注释的内容恢复
+
+** 创建管理员账户
+   #+BEGIN_SRC python
+   python manager.py create_user
+   #+END_SRC
+
+* 本地搭建
+  -----
+
+** 登陆并进入后台
+   #+BEGIN_SRC python
+   python manager.py runserver
+   #+END_SRC
+
+   Visit [[http://forums.localhost:5000/admin][http://forums.localhost:5000/admin]]
+
+* 服务端搭建
+  -----
+  参考 [[http://flask.pocoo.org/docs/0.11/deploying/wsgi-standalone/][http://flask.pocoo.org/docs/0.11/deploying/]]
+
+  以我的配置为例:
+** 配置nginx
+   #+BEGIN_SRC nginx
+server {
+    listen 80;
+
+    server_name _;
+
+    access_log  /var/log/nginx/access.log;
+    error_log  /var/log/nginx/error.log;
+
+    location / {
+        proxy_pass         http://127.0.0.1:8000/;
+        proxy_redirect     off;
+
+        proxy_set_header   Host                 $host;
+        proxy_set_header   X-Real-IP            $remote_addr;
+        proxy_set_header   X-Forwarded-For      $proxy_add_x_forwarded_for;
+        proxy_set_header   X-Forwarded-Proto    $scheme;
+    }
+}
+   #+END_SRC
+
+** 配置supervior
+   #+BEGIN_SRC supervior
+[program:forums]
+user=www
+command=/home/www/forums/venv/bin/gunicorn run:app -c /home/www/forums/gunicorn.conf
+directory=/home/www/forums
+autostart=true
+autorestart=true
+stdout_logfile=/home/www/forums/logs/gunicorn_supervisor.log
+   #+END_SRC
+** 配置gunicorn
+   #+BEGIN_SRC gunicorn
+workers = 2
+bind = '127.0.0.1:8000'
+   #+END_SRC
+
+** 启动
+   确定配置无误后
+
+   #+BEGIN_SRC shell
+supervisord -c /etc/supervisord.conf
+supervisorctl -c /etc/supervisord.conf reload
+   #+END_SRC
